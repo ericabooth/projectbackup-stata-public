@@ -378,7 +378,7 @@ warning is there to catch in advance.
 
 {title:Author}
 
-{pstd}Eric A. Booth.  Feedback to {browse "mailto:eric.a.booth@gmail.com":eric.a.booth@gmail.com}.{p_end}
+{pstd}Eric A. Booth, Sr Researcher, Texas 2036.  Feedback to {browse "mailto:eric.a.booth@gmail.com":eric.a.booth@gmail.com}.{p_end}
 
 
 {title:Also see}

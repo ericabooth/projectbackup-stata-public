@@ -1,4 +1,4 @@
 v 3
 d projectbackup: zip up a project folder (subfolders included) in native Stata
-d Eric A. Booth
+d Eric A. Booth, Sr Researcher, Texas 2036
 p projectbackup

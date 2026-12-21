@@ -1,4 +1,4 @@
-*! version 1.0.2  09nov2026  Eric A. Booth  (eric.a.booth@gmail.com)
+*! version 1.0.2  09nov2026  Eric A. Booth, Sr Researcher, Texas 2036  (eric.a.booth@gmail.com)
 *! projectbackup : zip up a project folder, subfolders included, in native Stata
 *! (no external programs -- zipfile + Mata only)
 
