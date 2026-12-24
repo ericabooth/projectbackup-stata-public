@@ -1,14 +1,14 @@
-# projectbackup — zip up a project folder, subfolders and all, in native Stata
+# projectbackup
 
-**Snapshot a whole project into a dated `.zip` with one command — no `tar`, no 7-Zip, no PowerShell. Just Stata.**
+Saves a project folder and everything under it as one `.zip` file, from inside Stata.
 
 ```stata
 projectbackup "~/Documents/MyProject", timestamp toc
 ```
 
-`projectbackup` archives a folder and everything under it into a single `.zip`, using nothing but Stata's own [`zipfile`](https://www.stata.com/help.cgi?zipfile) command and Mata. Because it is 100% native, the *same* command behaves identically on macOS, Windows, and Linux — and it runs in locked-down environments where you cannot shell out to external programs.
+`projectbackup` uses Stata's own [`zipfile`](https://www.stata.com/help.cgi?zipfile) command and Mata. It calls no outside program, so the same command works on macOS, Windows, and Linux, and on computers where you may not run other programs.
 
-It is built for the everyday "let me snapshot this before I break it" habit: point it at a project folder and it drops an (optionally timestamped) zip into an `_archive` subfolder, and can keep a running Markdown log of every backup you take. Before it writes anything, it walks the tree and warns you about the things that actually make zipping fail — a folder that's too big, too many files, or paths so deeply nested that Windows will refuse to extract them.
+The zip goes into an `_archive` subfolder, with a date and time in its name if you ask for one, and `projectbackup` can keep a Markdown log of your backups. Before it writes anything, it checks the size of the folder, the number of files, and the length of the paths, and warns you about anything that could make the zip hard to write or to extract.
 
 ## Install
 
@@ -25,7 +25,7 @@ net install projectbackup, from("https://raw.githubusercontent.com/ericabooth/pr
 help projectbackup
 ```
 
-No dependencies. Needs Stata 14 or newer (for `zipfile` and Mata). Nothing to configure, no external tools to install.
+It needs Stata 14 or newer and no other package.
 
 ## Quick start
 
@@ -43,7 +43,7 @@ A plain run writes `<folder>/_archive/backup_<foldername>.zip`. Paths inside the
 |--------|--------------|
 | `archive(dir)`   | where the zip goes (default `<folder>/_archive`, created if missing) |
 | `prefix(str)`    | leading part of the zip name (default `backup_<foldername>`) |
-| `timestamp`      | append `_YYYYMMDD_HHMMSS` — unique names that sort by date |
+| `timestamp`      | append `_YYYYMMDD_HHMMSS`, so that names are unique and sort by date |
 | `label(str)`     | insert your own tag, e.g. `backup_myproj_pre-refactor.zip` |
 | `replace`        | overwrite an existing zip of the same name |
 | `exclude(pats)`  | space-separated top-level names to skip; `*` and `?` wildcards ok |
@@ -61,9 +61,9 @@ A plain run writes `<folder>/_archive/backup_<foldername>.zip`. Paths inside the
 
 A leading `~` in the folder or `archive()` is expanded by `projectbackup` itself, from `HOME` (from `USERPROFILE` on Windows), so the `~` examples below work on every platform. Give one folder only (two quoted folders stop with error 198). An empty folder, or one whose entries are all excluded, stops with error 459 ("nothing to back up").
 
-## The best bits
+## Details
 
-**Look before you leap.** `dryrun` does the full walk and tells you what you're about to zip, without writing a byte:
+**Measure the folder first.** `dryrun` reports what a backup would contain and writes nothing:
 
 ```stata
 . projectbackup "~/BigStudy", dryrun
@@ -81,21 +81,21 @@ projectbackup dry run ----------------------------------------
 --------------------------------------------------------------
 ```
 
-**It refuses to hang on a monster folder.** Zipping multi-GB trees through a single-threaded `zipfile` call is slow and can produce archives that won't open elsewhere, so `projectbackup` stops (with advice) before it starts when it sees:
+**Size limits.** Zipping several gigabytes with `zipfile` is slow, and some programs cannot open the result, so `projectbackup` stops before it starts, with advice, when it finds:
 
 - total size over **2 GB**
 - any single file over **2 GB** (in older versions of Stata, `zipfile` could not write a zip over 2 GB, and some older unzip tools cannot open one)
 - more than **100,000 files**
 
-Add `force` to zip anyway, or take the advice it prints — usually "exclude the heavy data folders and back up code separately":
+Add `force` to zip anyway, or follow the advice it prints, which is usually to leave out the large data folders and back up the code separately:
 
 ```stata
 projectbackup, exclude(data output *.dta) nodotfiles timestamp
 ```
 
-It also *warns* (without blocking) on a folder over 500 MB, over 20,000 files, or — the Windows gotcha — any path longer than 200 characters, which can blow past Windows' 260-character `MAX_PATH` limit when the zip is later extracted under a deep folder.
+It warns, and continues, when the folder is over 500 MB, has more than 20,000 files, or has a path longer than 200 characters. A long path can pass Windows' 260-character `MAX_PATH` limit when the zip is extracted under a deep folder.
 
-**A log of every backup.** With `toc` (or `note()`), a Markdown table grows in the archive folder — it renders as a real table on GitHub and stays readable as plain text everywhere:
+**A log of every backup.** With `toc` or `note()`, each backup adds a row to a Markdown table in the archive folder. GitHub shows it as a table, and it is readable as plain text:
 
 ```markdown
 # Backup log
@@ -107,15 +107,15 @@ Maintained by projectbackup (Stata).  Newest entries last.
 | 20 Jul 2026 | 21:37:53 | backup_myproj_20260720_213753.zip | 128 | 4.20 MB | pre-refactor |
 ```
 
-**Rolling snapshots.** `keep(#)` prunes the timestamped series down to the newest few, so a scripted "back up on every run" doesn't fill your disk:
+**Keep only the newest backups.** `keep(#)` deletes the older timestamped backups, so a do-file that makes a backup on every run does not fill your disk:
 
 ```stata
 projectbackup, timestamp keep(5)     // always keep the 5 most recent
 ```
 
-**A manifest without unzipping.** `manifest` writes a sorted, plain-text index of exactly what went into the zip — handy for a "what was in that backup?" glance months later.
+**A list of the files.** `manifest` writes a sorted text file that lists every file in the zip, so you can see what a backup contains without opening it.
 
-**A `.zippy` for the Stata Journal.** Submitting a package to the [*Stata Journal*](https://www.stata-journal.com/submissions/)? Their guidelines ask authors to rename `.zip` attachments, because mail servers routinely strip them. `zippy` writes both the normal `.zip` and a byte-identical `.zippy` copy you can email safely; the editor renames it back on receipt.
+**A `.zippy` copy for the *Stata Journal*.** The [journal's guidelines](https://www.stata-journal.com/submissions/) ask authors to rename `.zip` attachments, because mail servers often remove them. `zippy` writes the `.zip` file and an identical `.zippy` copy to send by email.
 
 ```stata
 projectbackup "~/sj-package", zippy
@@ -124,19 +124,19 @@ projectbackup "~/sj-package", zippy
 ## Examples
 
 ```stata
-* 1. Simplest — back up the current project
+* 1. Back up the current project
 projectbackup
 
 * 2. Dated snapshot with a log entry
 projectbackup ".", timestamp toc
 
-* 3. Code only — skip data, output, and version control
+* 3. Code only: skip data, output, and version control
 projectbackup, exclude(data output *.dta) nodotfiles timestamp
 
 * 4. A named milestone with a note in the log
 projectbackup, label(before-reviewer-revisions) timestamp toc note(v1 submitted)
 
-* 5. Rolling snapshots — keep only the five most recent
+* 5. Keep only the five most recent backups
 projectbackup, timestamp keep(5)
 
 * 6. Send the archive outside the project (e.g. to a synced folder)
@@ -148,24 +148,24 @@ projectbackup "~/sj-package", zippy
 * 8. A record of exactly what was archived
 projectbackup, manifest timestamp
 
-* 9. Measure a folder before committing to a backup (writes nothing)
+* 9. Measure a folder first (writes nothing)
 projectbackup "~/BigStudy", dryrun
 
-* 10. Clear out every backup for this project
+* 10. Delete every backup of this project
 projectbackup, removeall
 ```
 
-A runnable tour is in [`example_projectbackup.do`](example_projectbackup.do), and the regression tests are in [`projectbackup_test.do`](projectbackup_test.do).
+[`example_projectbackup.do`](example_projectbackup.do) runs through the options, and [`projectbackup_test.do`](projectbackup_test.do) has the tests.
 
 ## How it works (and its limits)
 
-The tree is walked once in Mata to gather counts, byte totals, and path lengths, then handed to a single `zipfile` call with paths relative to the source folder. The archive folder is left out of its own backup when it sits at the top level of the source folder (the default). With `archive()` set deeper inside the source, or to the source folder itself, earlier backups are swept in and `projectbackup` prints a note. Everything is native Stata, so there's no configuration and no platform-specific behavior — with one exception worth knowing: Windows' 260-character path limit applies when *extracting*, which is exactly what the long-path warning is there to catch in advance. For genuinely multi-GB trees, a dedicated archiver (7-Zip, `tar`) will be faster; `projectbackup` will tell you when you've reached that point.
+Mata reads the folder tree once for the number of files, their sizes, and the path lengths, and one `zipfile` call writes the zip with paths relative to the source folder. The archive folder is left out of its own backup when it sits at the top level of the source folder (the default). With `archive()` set deeper inside the source, or to the source folder itself, earlier backups are swept in and `projectbackup` prints a note. Windows' 260-character path limit applies when a zip is *extracted*, and the long-path warning tells you about it in advance. For folders of several gigabytes, a program such as 7-Zip or `tar` is faster.
 
 ## Changelog
 
-- **1.0.2 (9 Nov 2026).** Two quoted folders now stop with error 198 instead of a garbled "folder not found". Sizes always use a period as the decimal mark (before, `set dp comma` gave `1,1 KB` in the log). Help: the duplicate `manifest` row is gone, `dryrun` is stated to write no manifest, the empty-folder stop (r(459)) and the error codes are documented, and `~` expansion is explained. README lists every stored result.
-- **1.0.1 (9 Nov 2026).** `keep()` and `removeall` no longer touch other projects' backups in a shared archive folder when one prefix starts another (`backup_wave1` vs `backup_wave10`). `keep()` now rotates only this run's series (prefix + label + exact `_YYYYMMDD_HHMMSS`), orders it by stamp and counter, and never prunes the zip it just wrote. On Windows the default `_archive` folder is again excluded from each new backup. A leading `~` in the folder or `archive()` is expanded from `HOME` (`USERPROFILE` on Windows). The example and test files clean up with Mata instead of `shell rm -rf`.
-- **1.0.0 (20 Jul 2026).** First release.
+- **1.0.2** (2026-11-09): sizes always use a period as the decimal mark. The help file covers the error codes, `~` expansion, and an empty folder.
+- **1.0.1** (2026-11-09): `keep()` and `removeall` act only on this project's own series in a shared archive folder. The default `_archive` folder is left out of each backup on Windows, macOS, and Linux. A leading `~` works in the folder and in `archive()`.
+- **1.0.0** (2026-07-20): first release.
 
 ## Author and license
 
