@@ -56,7 +56,7 @@ projectbackup "`demo'", timestamp toc note(first dated snapshot)
 type "`demo'/_archive/_backup_log.md"
 
 *--- 4. code only: skip data, output, and version control --------------------
-projectbackup "`demo'", exclude(output *.csv) nodotfiles timestamp
+projectbackup "`demo'", exclude(data* output) nodotfiles timestamp
 display as text "archived `r(nfiles)' files (code only)"
 
 *--- 5. a named milestone, plus a manifest of what went in -------------------

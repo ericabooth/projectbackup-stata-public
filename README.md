@@ -35,7 +35,7 @@ projectbackup "~/MyProject", dryrun            // measure it first, write nothin
 projectbackup "~/MyProject", timestamp toc     // dated snapshot + a logged entry
 ```
 
-A plain run writes `<folder>/_archive/backup_<foldername>.zip`. Paths inside the zip are stored **relative** to the source folder, so unzipping into an empty directory rebuilds your project's layout exactly.
+A plain run writes `<folder>/_archive/backup_<foldername>.zip`. Paths inside the zip are stored **relative** to the source folder, so unzipping into an empty directory rebuilds your project's layout. Empty folders are not stored. A second plain run stops with r(602), because that zip exists: add `replace` or `timestamp`.
 
 ## What each option does
 

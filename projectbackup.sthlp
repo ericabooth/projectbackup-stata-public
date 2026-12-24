@@ -368,8 +368,8 @@ given; 693, the archive folder cannot be created.
 
 {pstd}
 Paths inside the zip are stored relative to the source folder, so unzipping in an
-empty directory reproduces the project's layout exactly (no absolute-path
-folders).  Zipping is done through a single {help zipfile} call after the tree
+empty directory reproduces the project's layout (no absolute-path folders).
+Empty folders are not stored.  Zipping is done through a single {help zipfile} call after the tree
 has been scanned, so the file count and size you are warned about are the file
 count and size that go in.
 
