@@ -21,7 +21,7 @@ ssc install projectbackup
 The latest version, from GitHub:
 
 ```stata
-net install projectbackup, from("https://raw.githubusercontent.com/ericabooth/projectbackup-stata-public/main/") replace force
+net install projectbackup, from("https://raw.githubusercontent.com/ericabooth/projectbackup-stata-public/main/") replace
 help projectbackup
 ```
 
