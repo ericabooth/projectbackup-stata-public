@@ -8,17 +8,17 @@ projectbackup "~/Documents/MyProject", timestamp toc
 
 `projectbackup` archives a folder and everything under it into a single `.zip`, using nothing but Stata's own [`zipfile`](https://www.stata.com/help.cgi?zipfile) command and Mata. Because it is 100% native, the *same* command behaves identically on macOS, Windows, and Linux — and it runs in locked-down environments where you cannot shell out to external programs.
 
-It is built for the everyday "let me snapshot this before I break it" habit: point it at a project folder and it drops a (optionally timestamped) zip into an `_archive` subfolder, and can keep a running Markdown log of every backup you take. Before it writes anything, it walks the tree and warns you about the things that actually make zipping fail — a folder that's too big, too many files, or paths so deeply nested that Windows will refuse to extract them.
+It is built for the everyday "let me snapshot this before I break it" habit: point it at a project folder and it drops an (optionally timestamped) zip into an `_archive` subfolder, and can keep a running Markdown log of every backup you take. Before it writes anything, it walks the tree and warns you about the things that actually make zipping fail — a folder that's too big, too many files, or paths so deeply nested that Windows will refuse to extract them.
 
 ## Install
 
-From SSC (version 1.0.0):
+From SSC:
 
 ```stata
 ssc install projectbackup
 ```
 
-From GitHub (version 1.0.2, the latest):
+The latest version, from GitHub:
 
 ```stata
 net install projectbackup, from("https://raw.githubusercontent.com/ericabooth/projectbackup-stata-public/main/") replace force
@@ -57,7 +57,7 @@ A plain run writes `<folder>/_archive/backup_<foldername>.zip`. Paths inside the
 | `dryrun`         | scan and report size / counts / path lengths only; write nothing |
 | `force`          | override the size / file-count safety stops |
 
-`projectbackup` is `rclass`. A normal run returns `r(zipfile)`, `r(folder)`, `r(archive)`, `r(size)`, `r(nfiles)`, `r(ndirs)`, `r(bytes)`, `r(zipbytes)`, `r(maxdepth)`, `r(maxplen)`, and `r(seconds)`, plus `r(zippy)` with `zippy`. `dryrun` returns the same except `r(zipfile)`, `r(zipbytes)`, and `r(seconds)`, and writes nothing (no zip, log, or manifest). `removeall` returns `r(archive)` and `r(nremoved)`. See `help projectbackup`.
+`projectbackup` is `rclass`. A normal run returns `r(zipfile)`, `r(folder)`, `r(archive)`, `r(size)`, `r(nfiles)`, `r(ndirs)`, `r(bytes)`, `r(zipbytes)`, `r(maxdepth)`, `r(maxplen)`, and `r(seconds)`, plus `r(zippy)` with `zippy`. `dryrun` returns the same except `r(zipfile)`, `r(zippy)`, `r(zipbytes)`, and `r(seconds)`, and writes nothing (no zip, log, or manifest). `removeall` returns `r(archive)` and `r(nremoved)`. See `help projectbackup`.
 
 A leading `~` in the folder or `archive()` is expanded by `projectbackup` itself, from `HOME` (from `USERPROFILE` on Windows), so the `~` examples below work on every platform. Give one folder only (two quoted folders stop with error 198). An empty folder, or one whose entries are all excluded, stops with error 459 ("nothing to back up").
 
@@ -69,21 +69,22 @@ A leading `~` in the folder or `archive()` is expanded by `projectbackup` itself
 . projectbackup "~/BigStudy", dryrun
 
 projectbackup dry run ----------------------------------------
-  source folder:   ~/BigStudy
-  would write:     ~/BigStudy/_archive/backup_BigStudy.zip
+  source folder:   /Users/you/BigStudy
+  would write:     /Users/you/BigStudy/_archive/backup_BigStudy.zip
   files:           12,884
   subfolders:      206
-  total size:      3.41 GB
-  largest file:    1.90 GB  (data/raw/panel_full.dta)
+  total size:      412.30 MB
+  largest file:    190.20 MB  (data/raw/panel_full.dta)
   deepest nesting: 7 level(s)
   longest path:    173 character(s)
+  no size or path concerns found.
 --------------------------------------------------------------
 ```
 
 **It refuses to hang on a monster folder.** Zipping multi-GB trees through a single-threaded `zipfile` call is slow and can produce archives that won't open elsewhere, so `projectbackup` stops (with advice) before it starts when it sees:
 
 - total size over **2 GB**
-- any single file over **2 GB** (the classic ZIP per-file limit)
+- any single file over **2 GB** (in older versions of Stata, `zipfile` could not write a zip over 2 GB, and some older unzip tools cannot open one)
 - more than **100,000 files**
 
 Add `force` to zip anyway, or take the advice it prints — usually "exclude the heavy data folders and back up code separately":
@@ -99,9 +100,11 @@ It also *warns* (without blocking) on a folder over 500 MB, over 20,000 files, o
 ```markdown
 # Backup log
 
+Maintained by projectbackup (Stata).  Newest entries last.
+
 | date | time | archive | files | size | note |
 |------|------|---------|-------|------|------|
-| 20 Jul 2026 | 21:37:53 | backup_myproj_20260720_213753.zip | 128 | 4.2 MB | pre-refactor |
+| 20 Jul 2026 | 21:37:53 | backup_myproj_20260720_213753.zip | 128 | 4.20 MB | pre-refactor |
 ```
 
 **Rolling snapshots.** `keep(#)` prunes the timestamped series down to the newest few, so a scripted "back up on every run" doesn't fill your disk:
@@ -156,7 +159,7 @@ A runnable tour is in [`example_projectbackup.do`](example_projectbackup.do), an
 
 ## How it works (and its limits)
 
-The tree is walked once in Mata to gather counts, byte totals, and path lengths, then handed to a single `zipfile` call with paths relative to the source folder. The archive folder is never packed into its own backup. Everything is native Stata, so there's no configuration and no platform-specific behavior — with one exception worth knowing: Windows' 260-character path limit applies when *extracting*, which is exactly what the long-path warning is there to catch in advance. For genuinely multi-GB trees, a dedicated archiver (7-Zip, `tar`) will be faster and give you compression control; `projectbackup` will tell you when you've reached that point.
+The tree is walked once in Mata to gather counts, byte totals, and path lengths, then handed to a single `zipfile` call with paths relative to the source folder. The archive folder is left out of its own backup when it sits at the top level of the source folder (the default). With `archive()` set deeper inside the source, or to the source folder itself, earlier backups are swept in and `projectbackup` prints a note. Everything is native Stata, so there's no configuration and no platform-specific behavior — with one exception worth knowing: Windows' 260-character path limit applies when *extracting*, which is exactly what the long-path warning is there to catch in advance. For genuinely multi-GB trees, a dedicated archiver (7-Zip, `tar`) will be faster; `projectbackup` will tell you when you've reached that point.
 
 ## Changelog
 

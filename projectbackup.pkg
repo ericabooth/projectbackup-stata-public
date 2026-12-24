@@ -7,7 +7,7 @@ d or PowerShell, so it behaves identically on macOS, Windows, and Linux
 d and works where you cannot run external programs.
 d
 d It is built for the everyday "snapshot my project" habit: point it at a
-d folder and it writes a (optionally dated) zip into an _archive subfolder,
+d folder and it writes an (optionally dated) zip into an _archive subfolder,
 d and can keep a running Markdown log of every backup.  Before writing it
 d walks the tree and warns about oversized folders, too many files, and
 d paths too deep for Windows to extract -- with a dryrun that measures
@@ -29,7 +29,7 @@ d KW: Stata Journal
 d
 d Author: Eric A. Booth, Sr Researcher, Texas 2036
 d Support: eric.a.booth@gmail.com
-d Distribution-Date: 20261220
+d Distribution-Date: 20261224
 d
 f projectbackup.ado
 f projectbackup.sthlp

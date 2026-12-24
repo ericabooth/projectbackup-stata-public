@@ -403,10 +403,10 @@ program define _projbk_advice
 	di as txt `"      projectbackup, exclude("data output .git") timestamp"'
 	di as txt "  - back up big subfolders one at a time, each to its own zip:"
 	di as txt `"      projectbackup "data/wave1", archive(../_archive) timestamp"'
-	di as txt "  - Stata's {help zipfile} reads the whole tree through one process and"
-	di as txt "    offers no compression tuning; for multi-GB folders a dedicated"
-	di as txt "    archiver (7-Zip, tar) or a sync service is faster and safer, and"
-	di as txt "    zips over 2 GB can fail to open in older unzip tools."
+	di as txt "  - Stata's {help zipfile} reads the whole tree through one process; for"
+	di as txt "    multi-GB folders a dedicated archiver (7-Zip, tar) or a sync service"
+	di as txt "    is faster and safer, and zips over 2 GB can fail to open in older"
+	di as txt "    unzip tools."
 end
 
 

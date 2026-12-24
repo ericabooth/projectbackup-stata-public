@@ -78,11 +78,14 @@ where you cannot run external programs.
 
 {pstd}
 It is built for the everyday "snapshot my project" habit: point it at a project
-folder and it drops a dated zip into an {cmd:_archive} subfolder, optionally
-keeping a running Markdown log of every backup you have taken.  Before it writes
-anything it walks the tree and warns you about the things that make zipping go
-wrong -- a folder that is too big, too many files, or paths so deeply nested
-that Windows will refuse to extract them.
+folder and it writes a zip (dated if you add {cmd:timestamp}) into an
+{cmd:_archive} subfolder, optionally keeping a running Markdown log of every
+backup you have taken.  Before it writes anything it walks the tree and warns
+you about the things that make zipping go wrong -- a folder that is too big, too
+many files, or paths so deeply nested that Windows will refuse to extract them.
+
+{pstd}
+{cmd:projectbackup} requires Stata 14 or newer.
 
 
 {marker quickstart}{...}
@@ -151,8 +154,8 @@ top level only -- a subfolder named {cmd:output} nested three levels down is kep
 
 {phang}
 {cmd:nodotfiles} skips every top-level entry whose name starts with a dot
-({cmd:.git}, {cmd:.Rhistory}, {cmd:.DS_Store}, ...).  Handy for excluding version
--control and OS clutter without naming each one.
+({cmd:.git}, {cmd:.Rhistory}, {cmd:.DS_Store}, ...).  Handy for excluding
+version-control and OS clutter without naming each one.
 
 {dlgtab:Log and manifest}
 
@@ -216,7 +219,7 @@ is the safe way to size up an unfamiliar or possibly huge folder.
 {phang}
 If nothing is left to back up -- an empty folder, or one whose only entries are
 excluded by {cmd:exclude()} or {cmd:nodotfiles} -- {cmd:projectbackup} stops with
-error 459 ("nothing to back up") and writes nothing.
+error 459 ("nothing to back up") and writes no zip.
 
 {phang}
 {cmd:force} overrides the hard safety stops (see below).  It has no effect on the
@@ -235,8 +238,9 @@ open elsewhere.  There are two tiers.
 {bf:Hard stops} (backup refused unless you add {cmd:force}):
 
 {p2colset 8 22 24 2}{...}
-{p2col :{space 2}total size > 2 GB}Stata's {help zipfile} is single-threaded and offers no compression tuning; multi-GB zips are slow and can fail to open in older unzip tools.{p_end}
-{p2col :{space 2}any file > 2 GB}the classic ZIP format's per-file limit; large individual files are the usual culprit.{p_end}
+{p2col :{space 2}total size > 2 GB}Stata's {help zipfile} is single-threaded; multi-GB zips are slow and can fail to open in older unzip tools.{p_end}
+{p2col :{space 2}any file > 2 GB}in older versions of Stata, {cmd:zipfile} could not write a zip over 2 GB, and some older
+unzip tools cannot open one; large individual files are the usual culprit.{p_end}
 {p2col :{space 2}> 100,000 files}the file count at which the walk and the zip both become impractically slow.{p_end}
 {p2colreset}{...}
 
@@ -244,8 +248,8 @@ open elsewhere.  There are two tiers.
 {bf:Soft warnings} (printed, but the backup proceeds):
 
 {p2colset 8 22 24 2}{...}
-{p2col :{space 2}size > 500 MB}"this may take a while."{p_end}
-{p2col :{space 2}> 20,000 files}"this may take a while."{p_end}
+{p2col :{space 2}size > 500 MB}"zipping may take a while."{p_end}
+{p2col :{space 2}> 20,000 files}"zipping may take a while."{p_end}
 {p2col :{space 2}path > 200 chars}Windows extraction may hit the 260-character {cmd:MAX_PATH} limit; the offending path is shown.{p_end}
 {p2colreset}{...}
 
@@ -265,7 +269,7 @@ accumulates in the archive folder, e.g.:
 
 {p 8 8 2}{c |} date {c |} time {c |} archive {c |} files {c |} size {c |} note {c |}{p_end}
 {p 8 8 2}{c |}------{c |}------{c |}---------{c |}-------{c |}------{c |}------{c |}{p_end}
-{p 8 8 2}{c |} 20 Jul 2026 {c |} 21:37:53 {c |} backup_myproj_20260720_213753.zip {c |} 128 {c |} 4.2 MB {c |} pre-refactor {c |}{p_end}
+{p 8 8 2}{c |} 20 Jul 2026 {c |} 21:37:53 {c |} backup_myproj_20260720_213753.zip {c |} 128 {c |} 4.20 MB {c |} pre-refactor {c |}{p_end}
 
 {pstd}
 Newest rows are appended at the bottom.  Because it is plain Markdown it renders
@@ -309,9 +313,9 @@ renamed before emailing, because many mail systems block or quarantine
 {synopt :{cmd:r(size)}}human-readable total size{p_end}
 
 {pstd}
-{cmd:dryrun} stores everything except {cmd:r(zipfile)}, {cmd:r(zipbytes)}, and
-{cmd:r(seconds)}.  {cmd:removeall} stores {cmd:r(archive)} and
-{cmd:r(nremoved)} (count of files deleted).
+{cmd:dryrun} stores everything except {cmd:r(zipfile)}, {cmd:r(zippy)},
+{cmd:r(zipbytes)}, and {cmd:r(seconds)}.  {cmd:removeall} stores
+{cmd:r(archive)} and {cmd:r(nremoved)} (count of files deleted).
 
 
 {pstd}
