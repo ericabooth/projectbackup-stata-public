@@ -162,10 +162,11 @@ projectbackup, removeall
 
 ## How it works (and its limits)
 
-Mata reads the folder tree once for the number of files, their sizes, and the path lengths, and one `zipfile` call writes the zip with paths relative to the source folder. The archive folder is left out of its own backup when it sits at the top level of the source folder (the default). With `archive()` set deeper inside the source, or to the source folder itself, earlier backups are swept in and `projectbackup` prints a note. Windows' 260-character path limit applies when a zip is *extracted*, and the long-path warning tells you about it in advance. For folders of several gigabytes, a program such as 7-Zip or `tar` is faster.
+Mata reads the folder tree once for the number of files, their sizes, and the path lengths, and one `zipfile` call writes the zip with paths relative to the source folder. The archive folder is left out of its own backup when it sits at the top level of the source folder (the default), so do not use a folder of your own files as `archive()`. A link to a folder is not followed, and a warning is printed when the zip contains fewer files than the scan found. With `archive()` set deeper inside the source, or to the source folder itself, earlier backups are swept in and `projectbackup` prints a note. Windows' 260-character path limit applies when a zip is *extracted*, and the long-path warning tells you about it in advance. For folders of several gigabytes, a program such as 7-Zip or `tar` is faster.
 
 ## Changelog
 
+- **1.0.4** (2026-12-27): `projectbackup` prints a note when `archive()` names a folder inside the source folder, and `r(maxplen)` counts characters in names with accents.
 - **1.0.3** (2026-12-27): `removeall dryrun` lists the backups that would be deleted. `projectbackup` names any file that it cannot read, and accepts top-level names that contain `$`, a backtick, or a double quote. `replace` keeps the old zip until the new one is complete.
 - **1.0.2** (2026-11-09): sizes always use a period as the decimal mark. The help file covers the error codes, `~` expansion, and an empty folder.
 - **1.0.1** (2026-11-09): `keep()` and `removeall` act only on this project's own series in a shared archive folder. The default `_archive` folder is left out of each backup on Windows, macOS, and Linux. A leading `~` works in the folder and in `archive()`.

@@ -1,4 +1,4 @@
-*! version 1.0.3  27dec2026  Eric A. Booth, Sr Researcher, Texas 2036  (eric.a.booth@gmail.com)
+*! version 1.0.4  27dec2026  Eric A. Booth, Sr Researcher, Texas 2036  (eric.a.booth@gmail.com)
 *! projectbackup : zip up a project folder, subfolders included, in native Stata
 *! (no external programs -- zipfile + Mata only)
 
@@ -60,6 +60,7 @@ program define projectbackup, rclass
 	if `"`prefix'"' == "" local prefix = "backup_" + subinstr(`"`base'"', " ", "_", .)
 	else                  local prefix = subinstr(`"`prefix'"', " ", "_", .)
 
+	local ownarch = `"`archive'"' != ""
 	if `"`archive'"' == "" local archive `"`folder'/_archive"'
 	mata: st_local("archive", _projbk_tilde(st_local("archive"), st_local("home")))
 	mata: st_local("adexists", strofreal(direxists(st_local("archive"))))
@@ -147,6 +148,9 @@ program define projectbackup, rclass
 		local relarch = substr(`"`archive'"', strlen(`"`F'"') + 2, .)
 		if !strpos(`"`relarch'"', "/") & !strpos(`"`relarch'"', "\") {
 			local exlist `exlist' `"`relarch'"'
+			if `ownarch' {
+				di as txt `"note: the archive folder "`relarch'" is inside the source folder; nothing in it is backed up."'
+			}
 		}
 		else {
 			di as txt "note: archive() is nested below the top level of the source folder,"
@@ -337,6 +341,7 @@ program define projectbackup, rclass
 		mata: st_local("nzip", strofreal(_projbk_nentries(st_local("zipfull")), "%20.0f"))
 		if `nzip' >= 0 & `nzip' < `pb_nfiles' {
 			di as err "projectbackup: warning: the zip contains `nzip' of the `nfc' files found"
+			di as err "(zipfile does not follow links to folders, so files in a linked folder are left out)"
 			local pb_nfiles `nzip'
 			local nfc : di %20.0fc `pb_nfiles'
 			local nfc = strtrim("`nfc'")
@@ -546,8 +551,8 @@ void _projbk_walk(string scalar root, string scalar rel, real scalar depth,
 			S.bigbytes = sz
 			S.bigfile  = rpath
 		}
-		if (strlen(rpath) > S.maxplen) {
-			S.maxplen  = strlen(rpath)
+		if (ustrlen(rpath) > S.maxplen) {
+			S.maxplen  = ustrlen(rpath)
 			S.maxpfile = rpath
 		}
 		if (depth > S.maxdepth) S.maxdepth = depth

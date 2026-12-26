@@ -1,5 +1,5 @@
 {smcl}
-{* *! version 1.0.3  2026-12-27}{...}
+{* *! version 1.0.4  2026-12-27}{...}
 {viewerjumpto "Syntax" "projectbackup##syntax"}{...}
 {viewerjumpto "Description" "projectbackup##description"}{...}
 {viewerjumpto "Getting started" "projectbackup##quickstart"}{...}
@@ -116,7 +116,9 @@ Not sure how big it is?  Measure first, write nothing:
 is an {cmd:_archive} subfolder of the source folder, which is created if it does
 not exist (its parent must already exist).  {cmd:projectbackup} never packs its
 own archive folder into the backup when that folder sits at the top level of the
-source -- so your old backups are not nested inside each new one.
+source -- so your old backups are not nested inside each new one.  Nothing else in
+that folder is backed up either, so do not choose a folder that contains your own
+files; {cmd:projectbackup} prints a note when {cmd:archive()} names such a folder.
 
 {phang}
 {cmd:prefix(}{it:str}{cmd:)} sets the leading part of the zip name.  The default
@@ -153,7 +155,7 @@ top level only -- a subfolder named {cmd:output} nested three levels down is kep
 
 {phang}
 {cmd:nodotfiles} skips every top-level entry whose name starts with a dot
-({cmd:.git}, {cmd:.Rhistory}, {cmd:.DS_Store}, ...).  Handy for excluding
+({cmd:.git}, {cmd:.Rhistory}, {cmd:.DS_Store}, ...).  Useful for excluding
 version-control and OS clutter without naming each one.
 
 {dlgtab:Log and manifest}
@@ -174,7 +176,9 @@ it cannot break the Markdown table.
 {cmd:manifest} writes {it:zipname}{cmd:_manifest.txt} beside the zip: a sorted,
 plain-text list of every file that went in (paths relative to the source
 folder).  Useful as a quick "what was in that backup" index without unzipping.
-With {cmd:dryrun} no manifest is written, because nothing is written.
+With {cmd:dryrun} no manifest is written, because nothing is written.  A manifest
+of the same name is replaced, and {cmd:keep()} and {cmd:removeall} do not delete
+manifests.
 
 {dlgtab:Housekeeping}
 
@@ -260,6 +264,12 @@ A file that cannot be read (because of its permissions, for example, or because
 another program has locked it) is left out of the zip.  {cmd:projectbackup} names
 each such file in red and does not count it in {cmd:r(nfiles)}.  A folder that
 cannot be opened stops the backup with an error.
+
+{pstd}
+A link (symbolic link) to a folder is not followed by {cmd:zipfile}, so the files in the linked
+folder are not in the zip.  {cmd:projectbackup} counts them in the scan and in the
+manifest, and prints a warning when the zip contains fewer files than it found.
+Back up the linked folder by itself.
 
 {pstd}
 When a hard stop fires, {cmd:projectbackup} prints concrete advice: exclude the
@@ -382,7 +392,8 @@ Paths inside the zip are stored relative to the source folder, so unzipping in a
 empty directory reproduces the project's layout (no absolute-path folders).
 Empty folders are not stored.  Zipping is done through one {help zipfile} call after the tree
 has been scanned, so the file count and size you are warned about are the file
-count and size that go in.
+count and size that go in, except for files in linked folders (see
+{help projectbackup##safety:Safety checks}).
 
 {pstd}
 Because everything is native, the same {cmd:projectbackup} command runs on any
