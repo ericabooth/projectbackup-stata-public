@@ -1,5 +1,5 @@
 {smcl}
-{* *! version 1.0.2  2026-11-09}{...}
+{* *! version 1.0.3  2026-12-27}{...}
 {viewerjumpto "Syntax" "projectbackup##syntax"}{...}
 {viewerjumpto "Description" "projectbackup##description"}{...}
 {viewerjumpto "Getting started" "projectbackup##quickstart"}{...}
@@ -55,13 +55,13 @@ on every platform; a full path works everywhere too.
 
 {syntab :Housekeeping}
 {synopt :{cmd:keep(}{it:#}{cmd:)}}after backing up, keep only the newest {it:#} timestamped backups{p_end}
-{synopt :{cmdab:removeall}}delete all matching backups and make no new one{p_end}
+{synopt :{cmdab:removeall}}delete all matching backups and make no new one; add {cmd:dryrun} to list them first{p_end}
 
 {syntab :Stata Journal}
 {synopt :{cmdab:zippy}}also save a {cmd:.zippy} copy (an email-safe {cmd:.zip} for SJ submissions){p_end}
 
 {syntab :Look before you leap}
-{synopt :{cmdab:dry:run}}scan and report size/counts/path lengths only; write nothing (no zip, log, or manifest){p_end}
+{synopt :{cmdab:dry:run}}scan and report size/counts/path lengths only; write and delete nothing{p_end}
 {synopt :{cmd:force}}override the size / file-count safety stops{p_end}
 {synoptline}
 
@@ -73,15 +73,14 @@ on every platform; a full path works everywhere too.
 {cmd:projectbackup} archives a folder and everything under it into a single
 {cmd:.zip}, using nothing but Stata's own {helpb zipfile} and Mata.  There is no
 shelling out, no {cmd:tar}, {cmd:7z}, or PowerShell -- so the same command works
-the same way on macOS, Windows, and Linux, and inside restricted environments
-where you cannot run external programs.
+the same way on macOS, Windows, and Linux, and on computers where you cannot run
+external programs.
 
 {pstd}
-It is built for the everyday "snapshot my project" habit: point it at a project
-folder and it writes a zip (dated if you add {cmd:timestamp}) into an
+Give it a project folder and it writes a zip (dated if you add {cmd:timestamp}) into an
 {cmd:_archive} subfolder, optionally keeping a running Markdown log of every
 backup you have taken.  Before it writes anything it walks the tree and warns
-you about the things that make zipping go wrong -- a folder that is too big, too
+you about the things that make zipping go wrong: a folder that is too big, too
 many files, or paths so deeply nested that Windows will refuse to extract them.
 
 {pstd}
@@ -126,15 +125,15 @@ underscores.
 
 {phang}
 {cmd:replace} overwrites an existing zip of the same name.  Without it, a name
-clash is an error (so a backup is never silently destroyed).  With {cmd:timestamp}
+clash with an existing {cmd:.zip} (or, with {cmd:zippy}, {cmd:.zippy}) is an error.
+The old zip is replaced only after the new one is complete.  With {cmd:timestamp}
 you rarely need {cmd:replace}, because each name is unique.
 
 {dlgtab:Naming}
 
 {phang}
 {cmd:timestamp} appends {cmd:_YYYYMMDD_HHMMSS} to the name.  This makes every
-backup unique and -- crucially -- makes the names sort chronologically, which is
-what {cmd:keep()} relies on.
+backup unique and makes the names sort by date, which is what {cmd:keep()} relies on.
 
 {phang}
 {cmd:label(}{it:str}{cmd:)} inserts your own tag, e.g.
@@ -198,7 +197,9 @@ or {cmd:_}, so in a shared archive {cmd:backup_wave1} never claims
 {cmd:backup_wave10}'s files.  A prefix that extends this one with an underscore
 (e.g. a folder named {cmd:wave1_old}) cannot be told apart from a label; give
 such projects their own {cmd:prefix()} or archive folder.
-This is the cleanup counterpart to a normal run.
+{cmd:projectbackup} looks only at the name, so a zip of your own that you named
+{cmd:backup_wave1_draft.zip} is deleted too.  Type {cmd:removeall dryrun} first: it
+lists the files that would be deleted and deletes nothing.
 
 {dlgtab:Stata Journal}
 
@@ -214,7 +215,8 @@ renames it back to {cmd:.zip}.  See {help projectbackup##zippy:Stata Journal}.
 {phang}
 {cmd:dryrun} does the full scan -- file count, total size, largest file, deepest
 nesting, longest path -- and prints a report {it:without writing anything}.  It
-is the safe way to size up an unfamiliar or possibly huge folder.
+is the safe way to size up a folder that you do not know.  With {cmd:removeall}, it
+lists the backups that would be deleted and deletes none.
 
 {phang}
 If nothing is left to back up -- an empty folder, or one whose only entries are
@@ -232,7 +234,7 @@ soft warnings, which never block a backup.
 {pstd}
 Before writing, {cmd:projectbackup} walks the whole tree in Mata and checks for
 the conditions that make zipping fail, hang, or produce an archive that will not
-open elsewhere.  There are two tiers.
+open elsewhere.
 
 {pstd}
 {bf:Hard stops} (backup refused unless you add {cmd:force}):
@@ -252,6 +254,12 @@ unzip tools cannot open one; large individual files are the usual culprit.{p_end
 {p2col :{space 2}> 20,000 files}"zipping may take a while."{p_end}
 {p2col :{space 2}path > 200 chars}Windows extraction may hit the 260-character {cmd:MAX_PATH} limit; the offending path is shown.{p_end}
 {p2colreset}{...}
+
+{pstd}
+A file that cannot be read (because of its permissions, for example, or because
+another program has locked it) is left out of the zip.  {cmd:projectbackup} names
+each such file in red and does not count it in {cmd:r(nfiles)}.  A folder that
+cannot be opened stops the backup with an error.
 
 {pstd}
 When a hard stop fires, {cmd:projectbackup} prints concrete advice: exclude the
@@ -315,7 +323,7 @@ renamed before emailing, because many mail systems block or quarantine
 {pstd}
 {cmd:dryrun} stores everything except {cmd:r(zipfile)}, {cmd:r(zippy)},
 {cmd:r(zipbytes)}, and {cmd:r(seconds)}.  {cmd:removeall} stores
-{cmd:r(archive)} and {cmd:r(nremoved)} (count of files deleted).
+{cmd:r(archive)} and {cmd:r(nremoved)} (count of files deleted; 0 with {cmd:dryrun}).
 
 
 {pstd}
@@ -323,9 +331,11 @@ Sizes in {cmd:r(size)}, the summary, and the log always use a period as the
 decimal mark, whatever {cmd:set dp} is.
 
 {pstd}
-Errors: 198, more than one folder given; 459, nothing to back up; 498, a hard
+Errors: 198, more than one folder given, or a top-level name with a special
+character ({cmd:$}, a backtick, or a double quote) that cannot be told apart from
+another name in the folder; 459, nothing to back up; 498, a hard
 safety stop fired (see {help projectbackup##safety:Safety checks}); 601, folder
-not found; 602, zip exists and neither {cmd:replace} nor {cmd:timestamp} was
+not found; 602, zip (or {cmd:.zippy} copy) exists and neither {cmd:replace} nor {cmd:timestamp} was
 given; 693, the archive folder cannot be created.
 
 
@@ -359,7 +369,8 @@ given; 693, the archive folder cannot be created.
 {pstd}{bf:9. Package a folder for a Stata Journal submission}{p_end}
 {p 8 12 2}{cmd:. projectbackup "~/sj-package", zippy}{p_end}
 
-{pstd}{bf:10. Clear out every backup for this project}{p_end}
+{pstd}{bf:10. List every backup of this project, then delete them}{p_end}
+{p 8 12 2}{cmd:. projectbackup, removeall dryrun}{p_end}
 {p 8 12 2}{cmd:. projectbackup, removeall}{p_end}
 
 
@@ -369,14 +380,13 @@ given; 693, the archive folder cannot be created.
 {pstd}
 Paths inside the zip are stored relative to the source folder, so unzipping in an
 empty directory reproduces the project's layout (no absolute-path folders).
-Empty folders are not stored.  Zipping is done through a single {help zipfile} call after the tree
+Empty folders are not stored.  Zipping is done through one {help zipfile} call after the tree
 has been scanned, so the file count and size you are warned about are the file
 count and size that go in.
 
 {pstd}
-Because everything is native, {cmd:projectbackup} runs in the same command on any
-platform Stata supports and needs no configuration.  The one platform-specific
-caveat is Windows' 260-character path limit on extraction, which the long-path
+Because everything is native, the same {cmd:projectbackup} command runs on any
+platform that Stata supports.  The platform-specific limit is Windows' 260-character path limit on extraction, which the long-path
 warning is there to catch in advance.
 
 

@@ -52,12 +52,12 @@ A plain run writes `<folder>/_archive/backup_<foldername>.zip`. Paths inside the
 | `note(str)`      | note recorded in the log row (turns on `toc`) |
 | `manifest`       | write `<zipname>_manifest.txt` listing every archived file |
 | `keep(#)`        | after backing up, keep only the newest `#` **timestamped** backups of this prefix and label; the new zip is never pruned |
-| `removeall`      | delete this prefix's backups (`<prefix>.zip`, `<prefix>_*.zip`, and `.zippy` twins) and make no new one |
+| `removeall`      | delete this prefix's backups (`<prefix>.zip`, `<prefix>_*.zip`, and `.zippy` twins) and make no new one; add `dryrun` to list them without deleting |
 | `zippy`          | also save a `.zippy` copy for Stata Journal submissions |
-| `dryrun`         | scan and report size / counts / path lengths only; write nothing |
+| `dryrun`         | scan and report size / counts / path lengths only; write and delete nothing |
 | `force`          | override the size / file-count safety stops |
 
-`projectbackup` is `rclass`. A normal run returns `r(zipfile)`, `r(folder)`, `r(archive)`, `r(size)`, `r(nfiles)`, `r(ndirs)`, `r(bytes)`, `r(zipbytes)`, `r(maxdepth)`, `r(maxplen)`, and `r(seconds)`, plus `r(zippy)` with `zippy`. `dryrun` returns the same except `r(zipfile)`, `r(zippy)`, `r(zipbytes)`, and `r(seconds)`, and writes nothing (no zip, log, or manifest). `removeall` returns `r(archive)` and `r(nremoved)`. See `help projectbackup`.
+`projectbackup` is `rclass`. A normal run returns `r(zipfile)`, `r(folder)`, `r(archive)`, `r(size)`, `r(nfiles)`, `r(ndirs)`, `r(bytes)`, `r(zipbytes)`, `r(maxdepth)`, `r(maxplen)`, and `r(seconds)`, plus `r(zippy)` with `zippy`. `dryrun` returns the same except `r(zipfile)`, `r(zippy)`, `r(zipbytes)`, and `r(seconds)`, and writes nothing (no zip, log, or manifest). `removeall` returns `r(archive)` and `r(nremoved)`; with `dryrun` it lists the files and deletes none. See `help projectbackup`.
 
 A leading `~` in the folder or `archive()` is expanded by `projectbackup` itself, from `HOME` (from `USERPROFILE` on Windows), so the `~` examples below work on every platform. Give one folder only (two quoted folders stop with error 198). An empty folder, or one whose entries are all excluded, stops with error 459 ("nothing to back up").
 
@@ -113,6 +113,8 @@ Maintained by projectbackup (Stata).  Newest entries last.
 projectbackup, timestamp keep(5)     // always keep the 5 most recent
 ```
 
+**Files that cannot be read.** A file that is locked or that you may not open is left out of the zip. `projectbackup` names it in red and does not count it in `r(nfiles)`.
+
 **A list of the files.** `manifest` writes a sorted text file that lists every file in the zip, so you can see what a backup contains without opening it.
 
 **A `.zippy` copy for the *Stata Journal*.** The [journal's guidelines](https://www.stata-journal.com/submissions/) ask authors to rename `.zip` attachments, because mail servers often remove them. `zippy` writes the `.zip` file and an identical `.zippy` copy to send by email.
@@ -151,7 +153,8 @@ projectbackup, manifest timestamp
 * 9. Measure a folder first (writes nothing)
 projectbackup "~/BigStudy", dryrun
 
-* 10. Delete every backup of this project
+* 10. List every backup of this project, then delete them
+projectbackup, removeall dryrun
 projectbackup, removeall
 ```
 
@@ -163,6 +166,7 @@ Mata reads the folder tree once for the number of files, their sizes, and the pa
 
 ## Changelog
 
+- **1.0.3** (2026-12-27): `removeall dryrun` lists the backups that would be deleted. `projectbackup` names any file that it cannot read, and accepts top-level names that contain `$`, a backtick, or a double quote. `replace` keeps the old zip until the new one is complete.
 - **1.0.2** (2026-11-09): sizes always use a period as the decimal mark. The help file covers the error codes, `~` expansion, and an empty folder.
 - **1.0.1** (2026-11-09): `keep()` and `removeall` act only on this project's own series in a shared archive folder. The default `_archive` folder is left out of each backup on Windows, macOS, and Linux. A leading `~` works in the folder and in `archive()`.
 - **1.0.0** (2026-07-20): first release.

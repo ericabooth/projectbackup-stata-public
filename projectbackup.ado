@@ -1,4 +1,4 @@
-*! version 1.0.2  09nov2026  Eric A. Booth, Sr Researcher, Texas 2036  (eric.a.booth@gmail.com)
+*! version 1.0.3  27dec2026  Eric A. Booth, Sr Researcher, Texas 2036  (eric.a.booth@gmail.com)
 *! projectbackup : zip up a project folder, subfolders included, in native Stata
 *! (no external programs -- zipfile + Mata only)
 
@@ -63,7 +63,7 @@ program define projectbackup, rclass
 	if `"`archive'"' == "" local archive `"`folder'/_archive"'
 	mata: st_local("archive", _projbk_tilde(st_local("archive"), st_local("home")))
 	mata: st_local("adexists", strofreal(direxists(st_local("archive"))))
-	if !`adexists' & "`dryrun'" == "" {
+	if !`adexists' & "`dryrun'" == "" & "`removeall'" == "" {
 		capture mkdir `"`archive'"'
 		mata: st_local("adexists", strofreal(direxists(st_local("archive"))))
 		if !`adexists' {
@@ -79,8 +79,11 @@ program define projectbackup, rclass
 	}
 
 	*--- removeall: sweep the archive and stop -------------------------------
+	* with dryrun, the files are listed and nothing is deleted
 	if "`removeall'" != "" {
 		local ndel 0
+		local nwould 0
+		if `adexists' {
 		foreach ext in zip zippy {
 			* List everything, then keep only this prefix's own names: the
 			* prefix exactly, then "." or "_".  A bare `prefix'* glob also
@@ -91,12 +94,26 @@ program define projectbackup, rclass
 				mata: st_local("own", strofreal(_projbk_owned(st_local("f"), ///
 					st_local("prefix"), "`ext'")))
 				if !`own' continue
+				if "`dryrun'" != "" {
+					di as txt `"  would remove  `macval(f)'"'
+					local ++nwould
+					continue
+				}
 				capture rm `"`archive'/`f'"'
 				if !_rc {
 					di as txt `"  removed  `f'"'
 					local ++ndel
 				}
+				else di as err `"  could not remove  `f'"'
 			}
+		}
+		}
+		if "`dryrun'" != "" {
+			di as txt "projectbackup dry run: " as res `nwould' as txt " backup file(s) would be removed from " ///
+				as res `"`archive'"'
+			return local archive `"`archive'"'
+			return scalar nremoved = 0
+			exit
 		}
 		if "`toc'" != "" & `ndel' > 0 {
 			_projbk_logline `"`archive'"' "(removed `ndel' backups)" "" "" `"`note'"'
@@ -180,13 +197,27 @@ program define projectbackup, rclass
 		}
 	}
 
+	if "`zippy'" != "" & "`replace'" == "" & "`dryrun'" == "" {
+		capture confirm file `"`archive'/`zipbase'.zippy"'
+		if !_rc {
+			di as err `"projectbackup: `zipbase'.zippy already exists in the archive folder"'
+			di as err "specify {bf:replace} to overwrite it, or {bf:timestamp} for unique names"
+			exit 602
+		}
+	}
+
 	*--- scan the tree (native Mata walk: counts, bytes, path lengths) ---------
+	* the manifest goes to a temporary file until the zip has been written
 	local manifile
-	if "`manifest'" != "" & "`dryrun'" == "" local manifile `"`archive'/`zipbase'_manifest.txt"'
+	if "`manifest'" != "" & "`dryrun'" == "" tempfile manifile
 	mata: _projbk_scan(st_local("folder"), st_local("exjoined"), st_local("manifile"))
 	* sets: pb_nfiles pb_ndirs pb_bytes pb_maxdepth pb_maxplen pb_maxpfile
-	*       pb_bigbytes pb_bigfile pb_nskip
+	*       pb_bigbytes pb_bigfile pb_nskip pb_nbad (files that cannot be read)
 
+	if `pb_nbad' > 0 {
+		di as err "projectbackup: " `pb_nbad' " file(s) cannot be read and are left out of the backup:"
+		mata: _projbk_showbad(st_local("pb_badlist"))
+	}
 	if `pb_nfiles' == 0 {
 		di as err `"projectbackup: nothing to back up in `folder'"'
 		di as err "(no files found after exclusions)"
@@ -213,7 +244,7 @@ program define projectbackup, rclass
 		di as `= cond("`force'" == "", "err", "txt")' ///
 			"projectbackup: a single file is over 2 GB (`bigstr'):"
 		di as `= cond("`force'" == "", "err", "txt")' ///
-			`"  `pb_bigfile'"'
+			`"  `macval(pb_bigfile)'"'
 		local stop 1
 	}
 	if `pb_nfiles' > 100000 {
@@ -236,7 +267,7 @@ program define projectbackup, rclass
 	}
 	if `pb_maxplen' > 200 {
 		di as txt "note: longest relative path is " as res `pb_maxplen' as txt " characters:"
-		di as txt `"        `pb_maxpfile'"'
+		di as txt `"        `macval(pb_maxpfile)'"'
 		di as txt "      Windows callers may hit the 260-character MAX_PATH limit when"
 		di as txt "      this zip is extracted under a deep folder.  Consider shortening"
 		di as txt "      nested folder/file names or extracting near the drive root."
@@ -252,7 +283,7 @@ program define projectbackup, rclass
 		di as txt "  files:           " as res "`nfc'"
 		di as txt "  subfolders:      " as res `pb_ndirs'
 		di as txt "  total size:      " as res "`sizestr'"
-		di as txt "  largest file:    " as res "`bigstr'" as txt `"  (`pb_bigfile')"'
+		di as txt "  largest file:    " as res "`bigstr'" as txt `"  (`macval(pb_bigfile)')"'
 		di as txt "  deepest nesting: " as res `pb_maxdepth' as txt " level(s)"
 		di as txt "  longest path:    " as res `pb_maxplen' as txt " character(s)"
 		if `pb_nskip' > 0 ///
@@ -266,21 +297,27 @@ program define projectbackup, rclass
 	}
 	else {
 		*--- zip it (paths stored relative to the source folder) ---------------
-		local ziplist
-		local tdirs  : dir `"`folder'"' dirs  "*", respectcase nofail
-		local tfiles : dir `"`folder'"' files "*", respectcase nofail
-		foreach grp in tdirs tfiles {
-			foreach f of local `grp' {
-				local skip 0
-				foreach pat of local exlist {
-					if strmatch(lower(`"`f'"'), lower(`"`pat'"')) local skip 1
-				}
-				if !`skip' local ziplist `"`ziplist' `"`f'"'"'
-			}
+		mata: _projbk_ziplist(st_local("folder"), st_local("exjoined"))
+		if `"`pb_clash'"' != "" {
+			di as err "projectbackup: cannot add this file or folder to the zip, because of the"
+			di as err "special character in its name; rename it and run projectbackup again:"
+			mata: _projbk_showbad(st_local("pb_clash"))
+			exit 198
+		}
+		* an existing zip is replaced only after the new one is complete
+		local zipout `"`zipfull'"'
+		capture confirm file `"`zipfull'"'
+		if !_rc {
+			tempfile zipnew
+			local zipout `"`zipnew'"'
 		}
 		quietly cd `"`folder'"'
-		capture quietly zipfile `ziplist', saving(`"`zipfull'"', replace)
+		capture quietly zipfile `ziplist', saving(`"`zipout'"', replace)
 		local rc = _rc
+		if !`rc' & `"`zipout'"' != `"`zipfull'"' {
+			capture copy `"`zipout'"' `"`zipfull'"', replace
+			local rc = _rc
+		}
 		quietly cd `"`pwd0'"'
 		if `rc' {
 			di as err "projectbackup: zipfile failed (r(`rc'))"
@@ -290,6 +327,20 @@ program define projectbackup, rclass
 		mata: st_local("zipbytes", strtrim(sprintf("%20.0f", _projbk_fsize(st_local("zipfull")))))
 		_projbk_sizestr `zipbytes'
 		local zsizestr `r(s)'
+
+		if "`manifest'" != "" {
+			capture copy `"`manifile'"' `"`archive'/`zipbase'_manifest.txt"', replace
+			if _rc di as txt "note: could not write the manifest (r(`=_rc'))"
+		}
+
+		* compare the number of entries in the zip with the number of files found
+		mata: st_local("nzip", strofreal(_projbk_nentries(st_local("zipfull")), "%20.0f"))
+		if `nzip' >= 0 & `nzip' < `pb_nfiles' {
+			di as err "projectbackup: warning: the zip contains `nzip' of the `nfc' files found"
+			local pb_nfiles `nzip'
+			local nfc : di %20.0fc `pb_nfiles'
+			local nfc = strtrim("`nfc'")
+		}
 
 		*--- optional .zippy copy (Stata Journal submissions) --------------------
 		if "`zippy'" != "" {
@@ -461,8 +512,8 @@ real scalar _projbk_match(string scalar name, string rowvector ex)
 }
 
 struct _projbk_S {
-	real scalar     nfiles, ndirs, bytes, maxdepth, maxplen, bigbytes, nskip, np
-	string scalar   bigfile, maxpfile
+	real scalar     nfiles, ndirs, bytes, maxdepth, maxplen, bigbytes, nskip, np, nbad
+	string scalar   bigfile, maxpfile, badlist
 	string colvector paths
 }
 
@@ -483,8 +534,13 @@ void _projbk_walk(string scalar root, string scalar rel, real scalar depth,
 			continue
 		}
 		rpath    = (rel == "" ? fls[i] : rel + "/" + fls[i])
-		S.nfiles = S.nfiles + 1
 		sz = _projbk_fsize(root + "/" + rpath)
+		if (sz < 0) {
+			S.nbad    = S.nbad + 1
+			S.badlist = S.badlist + char(9) + rpath
+			continue
+		}
+		S.nfiles = S.nfiles + 1
 		if (sz > 0)             S.bytes = S.bytes + sz
 		if (sz > S.bigbytes) {
 			S.bigbytes = sz
@@ -524,6 +580,8 @@ void _projbk_scan(string scalar root, string scalar exjoined, string scalar mani
 	S.bigbytes = 0
 	S.nskip    = 0
 	S.np       = 0
+	S.nbad     = 0
+	S.badlist  = ""
 	S.bigfile  = ""
 	S.maxpfile = ""
 	S.paths    = J(1024, 1, "")
@@ -551,6 +609,63 @@ void _projbk_scan(string scalar root, string scalar exjoined, string scalar mani
 	st_local("pb_nskip",    strtrim(sprintf("%20.0f", S.nskip)))
 	st_local("pb_bigfile",  S.bigfile)
 	st_local("pb_maxpfile", S.maxpfile)
+	st_local("pb_nbad",     strtrim(sprintf("%20.0f", S.nbad)))
+	st_local("pb_badlist",  S.badlist)
+}
+
+// list a tab-joined set of file names, whatever characters they contain
+void _projbk_showbad(string scalar s)
+{
+	string rowvector r
+	real scalar      i
+
+	r = _projbk_splittab(s)
+	for (i = 1; i <= cols(r); i++) printf("{txt}  %s\n", r[i])
+}
+
+// the top-level entries to zip, quoted, in local ziplist.  A name that Stata
+// would expand or misread as a macro or a quote is passed as a pattern with ?
+// for that character; if the pattern fits another entry too, the name goes
+// into local pb_clash and nothing is zipped.
+void _projbk_ziplist(string scalar root, string scalar exjoined)
+{
+	string rowvector ex, odd
+	string colvector nm
+	string scalar    p, list, clash
+	real scalar      i, j
+
+	ex  = _projbk_splittab(exjoined)
+	nm  = dir(root, "dirs", "*", 0) \ dir(root, "files", "*", 0)
+	odd = (char(96), char(36), char(34))
+	if (st_global("c(os)") != "Windows") odd = odd, char(92)
+	list = clash = ""
+	for (i = 1; i <= rows(nm); i++) {
+		if (cols(ex) > 0 & _projbk_match(nm[i], ex)) continue
+		p = nm[i]
+		for (j = 1; j <= cols(odd); j++) p = subinstr(p, odd[j], "?")
+		if (p != nm[i] & sum(strmatch(nm, p)) > 1) clash = clash + char(9) + nm[i]
+		list = list + " " + char(96) + char(34) + p + char(34) + char(39)
+	}
+	st_local("ziplist", list)
+	st_local("pb_clash", clash)
+}
+
+// number of entries recorded at the end of a zip; -1 if it cannot be read
+real scalar _projbk_nentries(string scalar fn)
+{
+	real scalar    fh, sz, n
+	string scalar  b
+
+	sz = _projbk_fsize(fn)
+	if (sz < 22) return(-1)
+	fh = _fopen(fn, "r")
+	if (fh < 0) return(-1)
+	fseek(fh, sz - 22, -1)
+	b = fread(fh, 22)
+	fclose(fh)
+	if (bsubstr(b, 1, 4) != "PK" + char(5) + char(6)) return(-1)
+	n = ascii(bsubstr(b, 11, 1)) + 256 * ascii(bsubstr(b, 12, 1))
+	return(n == 65535 ? -1 : n)
 }
 
 
