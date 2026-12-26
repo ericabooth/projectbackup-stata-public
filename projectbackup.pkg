@@ -3,11 +3,12 @@ d projectbackup: zip up a project folder, subfolders included, in native Stata
 d
 d projectbackup saves a folder and its subfolders as a .zip file with
 d Stata's own zipfile command, so it needs no other software. The zip goes
-d to an _archive subfolder, with the date or time in its name on request,
-d and toc keeps a log of the backups. Before it writes, the command warns
-d about large folders, many files, and paths too long for Windows to
+d to an _archive subfolder, with the date and time in its name on request,
+d and toc keeps a log of the backups. Before it writes, the command checks
+d for large folders, many files, and paths too long for Windows to
 d extract. dryrun measures the folder without writing. exclude() leaves
-d files out, and keep() deletes older backups.
+d files out, keep() deletes older backups, and zippy adds a .zippy copy to
+d send by email to the Stata Journal.
 d
 d Requires: Stata 14+ (uses zipfile and Mata; nothing external).
 d
