@@ -1,5 +1,5 @@
 {smcl}
-{* *! version 1.0.4  2026-12-27}{...}
+{* *! version 1.0.5  2026-12-27}{...}
 {viewerjumpto "Syntax" "projectbackup##syntax"}{...}
 {viewerjumpto "Description" "projectbackup##description"}{...}
 {viewerjumpto "Getting started" "projectbackup##quickstart"}{...}
@@ -262,7 +262,7 @@ unzip tools cannot open one; large individual files are the usual culprit.{p_end
 {pstd}
 A file that cannot be read (because of its permissions, for example, or because
 another program has locked it) is left out of the zip.  {cmd:projectbackup} names
-each such file in red and does not count it in {cmd:r(nfiles)}.  A folder that
+each such file and does not count it in {cmd:r(nfiles)}.  A folder that
 cannot be opened stops the backup with an error.
 
 {pstd}
@@ -342,8 +342,8 @@ decimal mark, whatever {cmd:set dp} is.
 
 {pstd}
 Errors: 198, more than one folder given, or a top-level name with a special
-character ({cmd:$}, a backtick, or a double quote) that cannot be told apart from
-another name in the folder; 459, nothing to back up; 498, a hard
+character ({cmd:$}, a backtick, a double quote, {cmd:*}, or {cmd:?}) that cannot be
+told apart from another name in the folder; 459, nothing to back up; 498, a hard
 safety stop fired (see {help projectbackup##safety:Safety checks}); 601, folder
 not found; 602, zip (or {cmd:.zippy} copy) exists and neither {cmd:replace} nor {cmd:timestamp} was
 given; 693, the archive folder cannot be created.

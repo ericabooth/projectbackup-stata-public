@@ -113,7 +113,7 @@ Maintained by projectbackup (Stata).  Newest entries last.
 projectbackup, timestamp keep(5)     // always keep the 5 most recent
 ```
 
-**Files that cannot be read.** A file that is locked or that you may not open is left out of the zip. `projectbackup` names it in red and does not count it in `r(nfiles)`.
+**Files that cannot be read.** A file that is locked or that you may not open is left out of the zip. `projectbackup` names it and does not count it in `r(nfiles)`.
 
 **A list of the files.** `manifest` writes a sorted text file that lists every file in the zip, so you can see what a backup contains without opening it.
 
@@ -166,6 +166,7 @@ Mata reads the folder tree once for the number of files, their sizes, and the pa
 
 ## Changelog
 
+- **1.0.5** (2026-12-27): the path of the folder or of `archive()` may contain `$`, and so may a note. A top-level name with `*` or `?` that also fits another name in the folder stops the backup, and `projectbackup` names it.
 - **1.0.4** (2026-12-27): `projectbackup` prints a note when `archive()` names a folder inside the source folder, and `r(maxplen)` counts characters in names with accents.
 - **1.0.3** (2026-12-27): `removeall dryrun` lists the backups that would be deleted. `projectbackup` names any file that it cannot read, and accepts top-level names that contain `$`, a backtick, or a double quote. `replace` keeps the old zip until the new one is complete.
 - **1.0.2** (2026-11-09): sizes always use a period as the decimal mark. The help file covers the error codes, `~` expansion, and an empty folder.

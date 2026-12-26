@@ -1,4 +1,4 @@
-*! version 1.0.4  27dec2026  Eric A. Booth, Sr Researcher, Texas 2036  (eric.a.booth@gmail.com)
+*! version 1.0.5  27dec2026  Eric A. Booth, Sr Researcher, Texas 2036  (eric.a.booth@gmail.com)
 *! projectbackup : zip up a project folder, subfolders included, in native Stata
 *! (no external programs -- zipfile + Mata only)
 
@@ -24,16 +24,16 @@ program define projectbackup, rclass
 		]
 
 	local t0 = clock("`c(current_date)' `c(current_time)'", "DMY hms")
-	if `"`note'"' != "" local toc toc
+	if `"`macval(note)'"' != "" local toc toc
 
 	*--- resolve and validate the source folder ------------------------------
-	local folder `folder'                        // strip any outer quotes
+	mata: st_local("folder", _projbk_unquote(st_local("folder")))   // strip any outer quotes
 	* two quoted folders leave an embedded quote behind; one folder only
-	if strpos(`"`folder'"', `"""') {
+	if strpos(`"`macval(folder)'"', `"""') {
 		di as err "projectbackup: specify one folder (quote it if it contains spaces)"
 		exit 198
 	}
-	if `"`folder'"' == "" local folder `"`c(pwd)'"'
+	if `"`macval(folder)'"' == "" mata: st_local("folder", st_global("c(pwd)"))
 	* a leading ~ is expanded here from HOME (USERPROFILE on Windows) rather
 	* than left to each command's own handling of it
 	local home : environment HOME
@@ -45,38 +45,46 @@ program define projectbackup, rclass
 		else if `"`hd'`hp'"' != ""         local home `"`hd'`hp'"'
 	}
 	mata: st_local("folder", _projbk_tilde(st_local("folder"), st_local("home")))
-	local pwd0 `"`c(pwd)'"'
-	capture quietly cd `"`folder'"'
+	mata: st_local("pwd0", st_global("c(pwd)"))
+	capture quietly cd `"`macval(folder)'"'
 	if _rc {
-		di as err `"projectbackup: folder not found: `folder'"'
+		di as err `"projectbackup: folder not found: `macval(folder)'"'
 		exit 601
 	}
-	local folder `"`c(pwd)'"'                    // now absolute + normalized
-	quietly cd `"`pwd0'"'
+	mata: st_local("folder", st_global("c(pwd)"))   // now absolute + normalized
+	quietly cd `"`macval(pwd0)'"'
 	mata: st_local("base", pathbasename(st_local("folder")))
-	if `"`base'"' == "" local base "project"
+	if `"`macval(base)'"' == "" {
+		local base "project"
+	}
 
 	*--- destinations and names ----------------------------------------------
-	if `"`prefix'"' == "" local prefix = "backup_" + subinstr(`"`base'"', " ", "_", .)
-	else                  local prefix = subinstr(`"`prefix'"', " ", "_", .)
+	if `"`macval(prefix)'"' == "" {
+		local prefix = "backup_" + subinstr(`"`macval(base)'"', " ", "_", .)
+	}
+	else {
+		local prefix = subinstr(`"`macval(prefix)'"', " ", "_", .)
+	}
 
-	local ownarch = `"`archive'"' != ""
-	if `"`archive'"' == "" local archive `"`folder'/_archive"'
+	local ownarch = `"`macval(archive)'"' != ""
+	if `"`macval(archive)'"' == "" {
+		local archive `"`macval(folder)'/_archive"'
+	}
 	mata: st_local("archive", _projbk_tilde(st_local("archive"), st_local("home")))
 	mata: st_local("adexists", strofreal(direxists(st_local("archive"))))
 	if !`adexists' & "`dryrun'" == "" & "`removeall'" == "" {
-		capture mkdir `"`archive'"'
+		mata: (void) _mkdir(st_local("archive"))
 		mata: st_local("adexists", strofreal(direxists(st_local("archive"))))
 		if !`adexists' {
-			di as err `"projectbackup: cannot create archive folder: `archive'"'
+			di as err `"projectbackup: cannot create archive folder: `macval(archive)'"'
 			di as err "(its parent folder must already exist)"
 			exit 693
 		}
 	}
 	if `adexists' {                              // absolutize + normalize
-		quietly cd `"`archive'"'
-		local archive `"`c(pwd)'"'
-		quietly cd `"`pwd0'"'
+		quietly cd `"`macval(archive)'"'
+		mata: st_local("archive", st_global("c(pwd)"))
+		quietly cd `"`macval(pwd0)'"'
 	}
 
 	*--- removeall: sweep the archive and stop -------------------------------
@@ -90,7 +98,7 @@ program define projectbackup, rclass
 			* prefix exactly, then "." or "_".  A bare `prefix'* glob also
 			* matched other projects sharing the archive whose prefix merely
 			* starts the same way (backup_wave1 vs backup_wave10).
-			local todel : dir `"`archive'"' files "*.`ext'", respectcase nofail
+			local todel : dir `"`macval(archive)'"' files "*.`ext'", respectcase nofail
 			foreach f of local todel {
 				mata: st_local("own", strofreal(_projbk_owned(st_local("f"), ///
 					st_local("prefix"), "`ext'")))
@@ -100,28 +108,30 @@ program define projectbackup, rclass
 					local ++nwould
 					continue
 				}
-				capture rm `"`archive'/`f'"'
+				capture rm `"`macval(archive)'/`macval(f)'"'
 				if !_rc {
-					di as txt `"  removed  `f'"'
+					di as txt `"  removed  `macval(f)'"'
 					local ++ndel
 				}
-				else di as err `"  could not remove  `f'"'
+				else {
+					di as err `"  could not remove  `macval(f)'"'
+				}
 			}
 		}
 		}
 		if "`dryrun'" != "" {
 			di as txt "projectbackup dry run: " as res `nwould' as txt " backup file(s) would be removed from " ///
-				as res `"`archive'"'
-			return local archive `"`archive'"'
+				as res `"`macval(archive)'"'
+			return local archive `"`macval(archive)'"'
 			return scalar nremoved = 0
 			exit
 		}
 		if "`toc'" != "" & `ndel' > 0 {
-			_projbk_logline `"`archive'"' "(removed `ndel' backups)" "" "" `"`note'"'
+			_projbk_logline `"`macval(archive)'"' "(removed `ndel' backups)" "" "" `"`macval(note)'"'
 		}
 		di as txt "projectbackup: removed " as res `ndel' as txt " backup file(s) from " ///
-			`"{browse `"`archive'"'}"'
-		return local archive `"`archive'"'
+			`"{browse `"`macval(archive)'"'}"'
+		return local archive `"`macval(archive)'"'
 		return scalar nremoved = `ndel'
 		exit
 	}
@@ -135,21 +145,25 @@ program define projectbackup, rclass
 	* Compare forward-slash forms: c(pwd) returns backslashes on Windows, so
 	* looking for `folder'/ in the raw path never matched there, and every
 	* backup swept in all the earlier ones.  Windows paths ignore case.
-	local F = subinstr(`"`folder'"', "\", "/", .)
-	local A = subinstr(`"`archive'"', "\", "/", .)
+	local F = subinstr(`"`macval(folder)'"', "\", "/", .)
+	local A = subinstr(`"`macval(archive)'"', "\", "/", .)
 	if "`c(os)'" == "Windows" {
-		local F = lower(`"`F'"')
-		local A = lower(`"`A'"')
+		local F = lower(`"`macval(F)'"')
+		local A = lower(`"`macval(A)'"')
 	}
-	if substr(`"`F'"', -1, 1) == "/" local F = substr(`"`F'"', 1, strlen(`"`F'"') - 1)
-	if substr(`"`A'"', -1, 1) == "/" local A = substr(`"`A'"', 1, strlen(`"`A'"') - 1)
-	if strpos(`"`A'"', `"`F'/"') == 1 {
+	if substr(`"`macval(F)'"', -1, 1) == "/" {
+		local F = substr(`"`macval(F)'"', 1, strlen(`"`macval(F)'"') - 1)
+	}
+	if substr(`"`macval(A)'"', -1, 1) == "/" {
+		local A = substr(`"`macval(A)'"', 1, strlen(`"`macval(A)'"') - 1)
+	}
+	if strpos(`"`macval(A)'"', `"`macval(F)'/"') == 1 {
 		* take the name from the original path so its case survives
-		local relarch = substr(`"`archive'"', strlen(`"`F'"') + 2, .)
-		if !strpos(`"`relarch'"', "/") & !strpos(`"`relarch'"', "\") {
-			local exlist `exlist' `"`relarch'"'
+		local relarch = substr(`"`macval(archive)'"', strlen(`"`macval(F)'"') + 2, .)
+		if !strpos(`"`macval(relarch)'"', "/") & !strpos(`"`macval(relarch)'"', "\") {
+			local relex `"`macval(relarch)'"'
 			if `ownarch' {
-				di as txt `"note: the archive folder "`relarch'" is inside the source folder; nothing in it is backed up."'
+				di as txt `"note: the archive folder "`macval(relarch)'" is inside the source folder; nothing in it is backed up."'
 			}
 		}
 		else {
@@ -158,7 +172,7 @@ program define projectbackup, rclass
 			di as txt "      Consider a top-level folder (the default) or one outside the project."
 		}
 	}
-	else if `"`A'"' == `"`F'"' {
+	else if `"`macval(A)'"' == `"`macval(F)'"' {
 		di as txt "note: archive() is the source folder itself; earlier backups at the top"
 		di as txt "      level will be swept into every new backup."
 	}
@@ -166,6 +180,9 @@ program define projectbackup, rclass
 	local exjoined
 	foreach pat of local exlist {
 		local exjoined `"`exjoined'`=char(9)'`pat'"'
+	}
+	if `"`macval(relex)'"' != "" {
+		local exjoined `"`exjoined'`=char(9)'`macval(relex)'"'
 	}
 
 	*--- zip name ---------------------------------------------------------------
@@ -176,35 +193,35 @@ program define projectbackup, rclass
 	}
 	local lab
 	if `"`label'"' != "" local lab = "_" + subinstr(`"`label'"', " ", "_", .)
-	local zipbase `prefix'`lab'`stamp'
-	local zipname `zipbase'.zip
-	local zipfull `"`archive'/`zipname'"'
+	local zipbase `macval(prefix)'`macval(lab)'`stamp'
+	local zipname `macval(zipbase)'.zip
+	local zipfull `"`macval(archive)'/`macval(zipname)'"'
 
-	capture confirm file `"`zipfull'"'
+	capture confirm file `"`macval(zipfull)'"'
 	if !_rc & "`replace'" == "" & "`dryrun'" == "" {
 		if "`timestamp'" != "" {
 			* a timestamped name is meant to be unique; a same-second collision
 			* just gets a counter so rapid/scripted backups never fail.
 			local k 1
 			while !_rc {
-				local zipbase `prefix'`lab'`stamp'_`k'
-				local zipname `zipbase'.zip
-				local zipfull `"`archive'/`zipname'"'
+				local zipbase `macval(prefix)'`macval(lab)'`stamp'_`k'
+				local zipname `macval(zipbase)'.zip
+				local zipfull `"`macval(archive)'/`macval(zipname)'"'
 				local ++k
-				capture confirm file `"`zipfull'"'
+				capture confirm file `"`macval(zipfull)'"'
 			}
 		}
 		else {
-			di as err `"projectbackup: `zipname' already exists in the archive folder"'
+			di as err `"projectbackup: `macval(zipname)' already exists in the archive folder"'
 			di as err "specify {bf:replace} to overwrite it, or {bf:timestamp} for unique names"
 			exit 602
 		}
 	}
 
 	if "`zippy'" != "" & "`replace'" == "" & "`dryrun'" == "" {
-		capture confirm file `"`archive'/`zipbase'.zippy"'
+		capture confirm file `"`macval(archive)'/`macval(zipbase)'.zippy"'
 		if !_rc {
-			di as err `"projectbackup: `zipbase'.zippy already exists in the archive folder"'
+			di as err `"projectbackup: `macval(zipbase)'.zippy already exists in the archive folder"'
 			di as err "specify {bf:replace} to overwrite it, or {bf:timestamp} for unique names"
 			exit 602
 		}
@@ -223,7 +240,7 @@ program define projectbackup, rclass
 		mata: _projbk_showbad(st_local("pb_badlist"))
 	}
 	if `pb_nfiles' == 0 {
-		di as err `"projectbackup: nothing to back up in `folder'"'
+		di as err `"projectbackup: nothing to back up in `macval(folder)'"'
 		di as err "(no files found after exclusions)"
 		exit 459
 	}
@@ -282,8 +299,8 @@ program define projectbackup, rclass
 	if "`dryrun'" != "" {
 		di as txt ""
 		di as txt "projectbackup dry run " as txt "{hline 40}"
-		di as txt "  source folder:   " as res `"`folder'"'
-		di as txt "  would write:     " as res `"`zipfull'"'
+		di as txt "  source folder:   " as res `"`macval(folder)'"'
+		di as txt "  would write:     " as res `"`macval(zipfull)'"'
 		di as txt "  files:           " as res "`nfc'"
 		di as txt "  subfolders:      " as res `pb_ndirs'
 		di as txt "  total size:      " as res "`sizestr'"
@@ -302,27 +319,29 @@ program define projectbackup, rclass
 	else {
 		*--- zip it (paths stored relative to the source folder) ---------------
 		mata: _projbk_ziplist(st_local("folder"), st_local("exjoined"))
-		if `"`pb_clash'"' != "" {
+		if `pb_nclash' > 0 {
 			di as err "projectbackup: cannot add this file or folder to the zip, because of the"
 			di as err "special character in its name; rename it and run projectbackup again:"
 			mata: _projbk_showbad(st_local("pb_clash"))
 			exit 198
 		}
-		* an existing zip is replaced only after the new one is complete
-		local zipout `"`zipfull'"'
-		capture confirm file `"`zipfull'"'
-		if !_rc {
+		* an existing zip is replaced only after the new one is complete; zipfile
+		* would also expand a $ or a backtick in the path, and copy does not
+		local zipout `"`macval(zipfull)'"'
+		mata: st_local("odd", strofreal(strpos(st_local("zipfull"), char(36)) + strpos(st_local("zipfull"), char(96)) > 0))
+		capture confirm file `"`macval(zipfull)'"'
+		if !_rc | `odd' {
 			tempfile zipnew
 			local zipout `"`zipnew'"'
 		}
-		quietly cd `"`folder'"'
-		capture quietly zipfile `ziplist', saving(`"`zipout'"', replace)
+		quietly cd `"`macval(folder)'"'
+		capture quietly zipfile `ziplist', saving(`"`macval(zipout)'"', replace)
 		local rc = _rc
-		if !`rc' & `"`zipout'"' != `"`zipfull'"' {
-			capture copy `"`zipout'"' `"`zipfull'"', replace
+		if !`rc' & `"`macval(zipout)'"' != `"`macval(zipfull)'"' {
+			capture copy `"`macval(zipout)'"' `"`macval(zipfull)'"', replace
 			local rc = _rc
 		}
-		quietly cd `"`pwd0'"'
+		quietly cd `"`macval(pwd0)'"'
 		if `rc' {
 			di as err "projectbackup: zipfile failed (r(`rc'))"
 			exit `rc'
@@ -333,7 +352,7 @@ program define projectbackup, rclass
 		local zsizestr `r(s)'
 
 		if "`manifest'" != "" {
-			capture copy `"`manifile'"' `"`archive'/`zipbase'_manifest.txt"', replace
+			capture copy `"`manifile'"' `"`macval(archive)'/`macval(zipbase)'_manifest.txt"', replace
 			if _rc di as txt "note: could not write the manifest (r(`=_rc'))"
 		}
 
@@ -349,13 +368,13 @@ program define projectbackup, rclass
 
 		*--- optional .zippy copy (Stata Journal submissions) --------------------
 		if "`zippy'" != "" {
-			capture copy `"`zipfull'"' `"`archive'/`zipbase'.zippy"', replace
+			capture copy `"`macval(zipfull)'"' `"`macval(archive)'/`macval(zipbase)'.zippy"', replace
 			if _rc di as txt "note: could not write the .zippy copy (r(`=_rc'))"
 		}
 
 		*--- optional backup log ---------------------------------------------------
 		if "`toc'" != "" {
-			_projbk_logline `"`archive'"' `"`zipname'"' "`nfc'" "`zsizestr'" `"`note'"'
+			_projbk_logline `"`macval(archive)'"' `"`macval(zipname)'"' "`nfc'" "`zsizestr'" `"`macval(note)'"'
 		}
 
 		*--- optional rotation -------------------------------------------------------
@@ -373,7 +392,7 @@ program define projectbackup, rclass
 			}
 			else if `ndel' > 0 {
 				di as txt "  (kept the newest `keep' timestamped backups of " ///
-					as res `"`prefix'`lab'"' as txt ")"
+					as res `"`macval(prefix)'`macval(lab)'"' as txt ")"
 			}
 		}
 
@@ -382,25 +401,31 @@ program define projectbackup, rclass
 		local secs = (`t1' - `t0') / 1000
 		di as txt ""
 		di as txt "projectbackup " as txt "{hline 48}"
-		di as txt "  source:   " as res `"`folder'"'
+		di as txt "  source:   " as res `"`macval(folder)'"'
 		di as txt "            " as res "`nfc'" as txt " files, " as res `pb_ndirs' ///
 			as txt " subfolders, " as res "`sizestr'"
-		di as txt "  archive:  " as res `"`zipname'"' as txt "  (" as res "`zsizestr'" as txt ")"
-		if "`zippy'"    != "" di as txt "  zippy:    " as res `"`zipbase'.zippy"'
-		if "`manifest'" != "" di as txt "  manifest: " as res `"`zipbase'_manifest.txt"'
+		di as txt "  archive:  " as res `"`macval(zipname)'"' as txt "  (" as res "`zsizestr'" as txt ")"
+		if "`zippy'"    != "" {
+			di as txt "  zippy:    " as res `"`macval(zipbase)'.zippy"'
+		}
+		if "`manifest'" != "" {
+			di as txt "  manifest: " as res `"`macval(zipbase)'_manifest.txt"'
+		}
 		if "`toc'"      != "" di as txt "  log:      " as res "_backup_log.md" as txt "  (updated)"
-		di as smcl `"  folder:   {browse `"`archive'"'}"'
+		di as smcl `"  folder:   {browse `"`macval(archive)'"'}"'
 		di as txt "{hline 62}"
 
-		return local  zipfile `"`zipfull'"'
-		if "`zippy'" != "" return local zippy `"`archive'/`zipbase'.zippy"'
+		return local  zipfile `"`macval(zipfull)'"'
+		if "`zippy'" != "" {
+			return local zippy `"`macval(archive)'/`macval(zipbase)'.zippy"'
+		}
 		return scalar zipbytes = `zipbytes'
 		return scalar seconds  = `secs'
 	}
 
 	*--- returns common to dryrun and real runs --------------------------------------
-	return local  folder  `"`folder'"'
-	return local  archive `"`archive'"'
+	return local  folder  `"`macval(folder)'"'
+	return local  archive `"`macval(archive)'"'
 	return local  size    "`sizestr'"
 	return scalar nfiles   = `pb_nfiles'
 	return scalar ndirs    = `pb_ndirs'
@@ -413,19 +438,21 @@ end
 *--- append one row to _backup_log.md, creating it with a header if needed ------
 program define _projbk_logline
 	args archive zipname nfiles size note
-	local tocfile `"`archive'/_backup_log.md"'
-	local note = subinstr(`"`note'"', "|", "/", .)
+	local tocfile `"`macval(archive)'/_backup_log.md"'
+	local note = subinstr(`"`macval(note)'"', "|", "/", .)
 	tempname fh
-	capture confirm file `"`tocfile'"'
+	capture confirm file `"`macval(tocfile)'"'
 	if _rc {
-		file open `fh' using `"`tocfile'"', write text
+		file open `fh' using `"`macval(tocfile)'"', write text
 		file write `fh' "# Backup log" _n _n
 		file write `fh' "Maintained by projectbackup (Stata).  Newest entries last." _n _n
 		file write `fh' "| date | time | archive | files | size | note |" _n
 		file write `fh' "|------|------|---------|-------|------|------|" _n
 	}
-	else file open `fh' using `"`tocfile'"', write text append
-	file write `fh' `"| `c(current_date)' | `c(current_time)' | `zipname' | `nfiles' | `size' | `note' |"' _n
+	else {
+		file open `fh' using `"`macval(tocfile)'"', write text append
+	}
+	file write `fh' `"| `c(current_date)' | `c(current_time)' | `macval(zipname)' | `nfiles' | `size' | `macval(note)' |"' _n
 	file close `fh'
 end
 
@@ -491,6 +518,19 @@ string rowvector _projbk_splittab(string scalar s)
 		if (tok != "") r = r, tok
 	}
 	return(r)
+}
+
+// drop one pair of outer quotes, simple or compound
+string scalar _projbk_unquote(string scalar s)
+{
+	s = strtrim(s)
+	if (substr(s, 1, 2) == char(96) + char(34) & substr(s, -2, 2) == char(34) + char(39)) {
+		return(substr(s, 3, strlen(s) - 4))
+	}
+	if (strlen(s) > 1 & substr(s, 1, 1) == char(34) & substr(s, -1, 1) == char(34)) {
+		return(substr(s, 2, strlen(s) - 2))
+	}
+	return(s)
 }
 
 // file size in bytes without reading the file; -1 if unreadable
@@ -630,8 +670,8 @@ void _projbk_showbad(string scalar s)
 
 // the top-level entries to zip, quoted, in local ziplist.  A name that Stata
 // would expand or misread as a macro or a quote is passed as a pattern with ?
-// for that character; if the pattern fits another entry too, the name goes
-// into local pb_clash and nothing is zipped.
+// for that character; if a pattern (or a name that contains * or ?) fits
+// another entry too, the name goes into local pb_clash and nothing is zipped.
 void _projbk_ziplist(string scalar root, string scalar exjoined)
 {
 	string rowvector ex, odd
@@ -648,11 +688,12 @@ void _projbk_ziplist(string scalar root, string scalar exjoined)
 		if (cols(ex) > 0 & _projbk_match(nm[i], ex)) continue
 		p = nm[i]
 		for (j = 1; j <= cols(odd); j++) p = subinstr(p, odd[j], "?")
-		if (p != nm[i] & sum(strmatch(nm, p)) > 1) clash = clash + char(9) + nm[i]
+		if ((strpos(p, "*") | strpos(p, "?")) & sum(strmatch(nm, p)) > 1) clash = clash + char(9) + nm[i]
 		list = list + " " + char(96) + char(34) + p + char(34) + char(39)
 	}
 	st_local("ziplist", list)
 	st_local("pb_clash", clash)
+	st_local("pb_nclash", strofreal(cols(_projbk_splittab(clash))))
 }
 
 // number of entries recorded at the end of a zip; -1 if it cannot be read
