@@ -66,6 +66,13 @@ program define projectbackup, rclass
 		local prefix = subinstr(`"`macval(prefix)'"', " ", "_", .)
 	}
 
+	* some of the commands below read a backslash as a folder separator
+	mata: st_local("bs", strofreal(strpos(st_local("prefix") + st_local("label"), char(92)) > 0))
+	if `bs' {
+		di as err "projectbackup: prefix() and label() may not contain a backslash"
+		exit 198
+	}
+
 	local ownarch = `"`macval(archive)'"' != ""
 	if `"`macval(archive)'"' == "" {
 		local archive `"`macval(folder)'/_archive"'
@@ -223,6 +230,16 @@ program define projectbackup, rclass
 		if !_rc {
 			di as err `"projectbackup: `macval(zipbase)'.zippy already exists in the archive folder"'
 			di as err "specify {bf:replace} to overwrite it, or {bf:timestamp} for unique names"
+			exit 602
+		}
+	}
+
+	* an earlier manifest is replaced; a file that is not a manifest is not
+	if "`manifest'" != "" & "`dryrun'" == "" {
+		mata: st_local("notours", strofreal(_projbk_notours(st_local("archive") + "/" + st_local("zipbase") + "_manifest.txt")))
+		if `notours' {
+			di as err `"projectbackup: `macval(zipbase)'_manifest.txt already exists in the archive folder"'
+			di as err "and was not written by projectbackup; rename it, or choose another prefix()"
 			exit 602
 		}
 	}
@@ -608,6 +625,21 @@ void _projbk_walk(string scalar root, string scalar rel, real scalar depth,
 		S.ndirs = S.ndirs + 1
 		_projbk_walk(root, (rel == "" ? drs[i] : rel + "/" + drs[i]), depth + 1, ex, S)
 	}
+}
+
+// 1 when the file exists and does not begin as a manifest does
+real scalar _projbk_notours(string scalar f)
+{
+	real scalar fh
+	string matrix l
+
+	if (!fileexists(f)) return(0)
+	fh = _fopen(f, "r")
+	if (fh < 0) return(1)
+	l = fget(fh)
+	fclose(fh)
+	if (l == J(0, 0, "")) return(1)
+	return(substr(l, 1, 14) != "manifest for: ")
 }
 
 void _projbk_scan(string scalar root, string scalar exjoined, string scalar manifile)

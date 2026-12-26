@@ -177,8 +177,9 @@ it cannot break the Markdown table.
 plain-text list of every file that went in (paths relative to the source
 folder).  Useful as a quick "what was in that backup" index without unzipping.
 With {cmd:dryrun} no manifest is written, because nothing is written.  A manifest
-of the same name is replaced, and {cmd:keep()} and {cmd:removeall} do not delete
-manifests.
+of the same name is replaced, but a file of that name that {cmd:projectbackup} did
+not write is not: the command stops with an error.  {cmd:keep()} and
+{cmd:removeall} do not delete manifests.
 
 {dlgtab:Housekeeping}
 
