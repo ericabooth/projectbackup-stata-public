@@ -1,12 +1,12 @@
 # projectbackup
 
-Saves a project folder and everything under it as one `.zip` file, from inside Stata.
+`projectbackup` saves a project folder and everything under it as one `.zip` file, from inside Stata.
 
 ```stata
 projectbackup "~/Documents/MyProject", timestamp toc
 ```
 
-`projectbackup` uses Stata's own [`zipfile`](https://www.stata.com/help.cgi?zipfile) command and Mata. It calls no outside program, so the same command works on macOS, Windows, and Linux, and on computers where you may not run other programs.
+It uses Stata's own [`zipfile`](https://www.stata.com/help.cgi?zipfile) command and Mata. It calls no outside program, so the same command works on macOS, Windows, and Linux, and on computers where you may not run other programs.
 
 The zip goes into an `_archive` subfolder, with a date and time in its name if you ask for one, and `projectbackup` can keep a Markdown log of your backups. Before it writes anything, it checks the size of the folder, the number of files, and the length of the paths, and warns you about anything that could make the zip hard to write or to extract.
 
@@ -35,7 +35,7 @@ projectbackup "~/MyProject", dryrun            // measure it first, write nothin
 projectbackup "~/MyProject", timestamp toc     // dated snapshot + a logged entry
 ```
 
-A plain run writes `<folder>/_archive/backup_<foldername>.zip`. Paths inside the zip are stored **relative** to the source folder, so unzipping into an empty directory rebuilds your project's layout. Empty folders are not stored. A second plain run stops with r(602), because that zip exists: add `replace` or `timestamp`.
+A plain run writes `<folder>/_archive/backup_<foldername>.zip`. Paths inside the zip are stored relative to the source folder, so unzipping into an empty directory rebuilds your project's layout. Empty folders are not stored. A second plain run stops with r(602), because that zip exists: add `replace` or `timestamp`.
 
 ## What each option does
 
@@ -63,7 +63,9 @@ A leading `~` in the folder or `archive()` is expanded by `projectbackup` itself
 
 ## Details
 
-**Measure the folder first.** `dryrun` reports what a backup would contain and writes nothing:
+### Measuring a folder with `dryrun`
+
+`dryrun` reports what a backup would contain and writes nothing:
 
 ```stata
 . projectbackup "~/BigStudy", dryrun
@@ -81,11 +83,13 @@ projectbackup dry run ----------------------------------------
 --------------------------------------------------------------
 ```
 
-**Size limits.** Zipping several gigabytes with `zipfile` is slow, and some programs cannot open the result, so `projectbackup` stops before it starts, with advice, when it finds:
+### Size limits
 
-- total size over **2 GB**
-- any single file over **2 GB** (in older versions of Stata, `zipfile` could not write a zip over 2 GB, and some older unzip tools cannot open one)
-- more than **100,000 files**
+Zipping several gigabytes with `zipfile` is slow, and some programs cannot open the result. `projectbackup` stops before it writes the zip, and prints advice, when it finds:
+
+- total size over 2 GB
+- any single file over 2 GB (in older versions of Stata, `zipfile` could not write a zip over 2 GB, and some older unzip tools cannot open one)
+- more than 100,000 files
 
 Add `force` to zip anyway, or follow the advice it prints, which is usually to leave out the large data folders and back up the code separately:
 
@@ -95,7 +99,9 @@ projectbackup, exclude(data output *.dta) nodotfiles timestamp
 
 It warns, and continues, when the folder is over 500 MB, has more than 20,000 files, or has a path longer than 200 characters. A long path can pass Windows' 260-character `MAX_PATH` limit when the zip is extracted under a deep folder.
 
-**A log of every backup.** With `toc` or `note()`, each backup adds a row to a Markdown table in the archive folder. GitHub shows it as a table, and it is readable as plain text:
+### The log: `toc` and `note()`
+
+With `toc` or `note()`, each backup adds a row to a Markdown table in the archive folder. GitHub shows it as a table, and it is readable as plain text:
 
 ```markdown
 # Backup log
@@ -107,17 +113,23 @@ Maintained by projectbackup (Stata).  Newest entries last.
 | 20 Jul 2026 | 21:37:53 | backup_myproj_20260720_213753.zip | 128 | 4.20 MB | pre-refactor |
 ```
 
-**Keep only the newest backups.** `keep(#)` deletes the older timestamped backups, so a do-file that makes a backup on every run does not fill your disk:
+### Deleting old backups with `keep(#)`
+
+`keep(#)` deletes the older timestamped backups, so a do-file that makes a backup on every run does not fill your disk:
 
 ```stata
 projectbackup, timestamp keep(5)     // always keep the 5 most recent
 ```
 
-**Files that cannot be read.** A file that is locked or that you may not open is left out of the zip. `projectbackup` names it and does not count it in `r(nfiles)`.
+### The list of files, and files that cannot be read
 
-**A list of the files.** `manifest` writes a sorted text file that lists every file in the zip, so you can see what a backup contains without opening it.
+`manifest` writes a sorted text file that lists every file in the zip, so you can see what a backup contains without opening it.
 
-**A `.zippy` copy for the *Stata Journal*.** The [journal's guidelines](https://www.stata-journal.com/submissions/) ask authors to rename `.zip` attachments, because mail servers often remove them. `zippy` writes the `.zip` file and an identical `.zippy` copy to send by email.
+A file that is locked or that you may not open is left out of the zip. `projectbackup` names it and does not count it in `r(nfiles)`.
+
+### A `.zippy` copy for the *Stata Journal*
+
+The [journal's guidelines](https://www.stata-journal.com/submissions/) ask authors to rename `.zip` attachments, because mail servers often remove them. `zippy` writes the `.zip` file and an identical `.zippy` copy to send by email.
 
 ```stata
 projectbackup "~/sj-package", zippy
@@ -160,9 +172,9 @@ projectbackup, removeall
 
 [`example_projectbackup.do`](example_projectbackup.do) runs through the options, and [`projectbackup_test.do`](projectbackup_test.do) has the tests.
 
-## How it works (and its limits)
+## How it works and its limits
 
-Mata reads the folder tree once for the number of files, their sizes, and the path lengths, and one `zipfile` call writes the zip with paths relative to the source folder. The archive folder is left out of its own backup when it sits at the top level of the source folder (the default), so do not use a folder of your own files as `archive()`. A link to a folder is not followed, and a warning is printed when the zip contains fewer files than the scan found. With `archive()` set deeper inside the source, or to the source folder itself, earlier backups are swept in and `projectbackup` prints a note. Windows' 260-character path limit applies when a zip is *extracted*, and the long-path warning tells you about it in advance. For folders of several gigabytes, a program such as 7-Zip or `tar` is faster.
+Mata reads the folder tree once for the number of files, their sizes, and the path lengths, and one `zipfile` call writes the zip with paths relative to the source folder. The archive folder is left out of its own backup when it sits at the top level of the source folder (the default), so do not use a folder of your own files as `archive()`. A link to a folder is not followed, and a warning is printed when the zip contains fewer files than the scan found. With `archive()` set deeper inside the source, or to the source folder itself, the zip also includes earlier backups, and `projectbackup` prints a note. Windows' 260-character path limit applies when a zip is extracted, so `projectbackup` prints the long-path warning in advance, when it scans the folder. For folders of several gigabytes, a program such as 7-Zip or `tar` is faster.
 
 ## Changelog
 
